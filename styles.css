@@ -627,6 +627,41 @@ nav {
     opacity: 0;
 }
 
+/* Flechas de navegación en tarjeta */
+.card-arrow {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 30px;
+    height: 30px;
+    background: rgba(255, 255, 255, 0.8);
+    border: none;
+    border-radius: 50%;
+    cursor: pointer;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8rem;
+    opacity: 0; /* Ocultas por defecto */
+    transition: all 0.3s ease;
+    color: var(--color-black);
+    box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+}
+
+/* Mostrar flechas al pasar el mouse */
+.product-card:hover .card-arrow {
+    opacity: 1;
+}
+
+.card-arrow:hover {
+    background: var(--color-black);
+    color: var(--color-white);
+}
+
+.card-arrow.prev { left: 10px; }
+.card-arrow.next { right: 10px; }
+
 /* Galería simple */
 .gallery-nav {
     position: absolute;

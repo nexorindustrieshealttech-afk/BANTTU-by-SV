@@ -30,10 +30,10 @@ window.closeCart = function() {
     overlay.classList.remove('active');
 }
 
-window.addToCart = function(productId, sizeSelectId) {
+window.addToCart = function(productId, sizeSelectId, explicitColor = null) {
     // Accedemos a los productos globales definidos en main.js
     const products = window.products || [];
-    const product = products.find(p => p.id == productId);
+    const product = products.find(p => p.id == productId); // Usa == para coincidir string/number
     if (!product) return;
 
     const sizeSelect = document.getElementById(sizeSelectId);
@@ -44,8 +44,19 @@ window.addToCart = function(productId, sizeSelectId) {
         return;
     }
     
-    const colorEl = document.querySelector(`#color-wrap-${productId} .selected`);
-    const color = colorEl ? colorEl.dataset.color : Object.keys(product.stock)[0];
+    let color;
+    if (explicitColor) {
+        color = explicitColor;
+    } else {
+        const colorEl = document.querySelector(`#color-wrap-${productId} .selected`);
+        color = colorEl ? colorEl.dataset.color : Object.keys(product.stock)[0];
+    }
+    
+    // Validación de seguridad por si el color no existe en el stock
+    if (!product.stock[color]) {
+        console.error(`Color no encontrado: ${color}`, product);
+        return window.showToast("Error: Color no disponible.");
+    }
 
     const availableStock = (product.stock[color] && product.stock[color][size]) || 0;
     const inCartCount = cart.filter(item => item.productId === product.id && item.size === size && item.color === color).length;
@@ -181,24 +192,31 @@ window.processPayment = async function(e) {
     // Descontar Stock
     const products = window.products;
     let stockAlerts = [];
+    const productsToUpdate = new Set(); // Usamos un Set para no guardar duplicados
 
     cart.forEach(cartItem => {
-        const productIndex = products.findIndex(p => p.id === cartItem.productId);
+        // Usamos == para asegurar coincidencia de tipos
+        const productIndex = products.findIndex(p => p.id == cartItem.productId);
+        
         if (productIndex !== -1) {
-            if (products[productIndex].stock[cartItem.color] && products[productIndex].stock[cartItem.color][cartItem.size] > 0) {
-                products[productIndex].stock[cartItem.color][cartItem.size]--;
+            const p = products[productIndex];
+            if (p.stock[cartItem.color] && p.stock[cartItem.color][cartItem.size] > 0) {
+                p.stock[cartItem.color][cartItem.size]--;
+                
+                // Marcar producto para actualizar en DB
+                productsToUpdate.add(p);
 
                 // Detectar si el stock llegó a cero tras la venta
-                if (products[productIndex].stock[cartItem.color][cartItem.size] === 0) {
-                    stockAlerts.push(`⚠️ AGOTADO: ${products[productIndex].name} (${cartItem.color} T${cartItem.size})`);
+                if (p.stock[cartItem.color][cartItem.size] === 0) {
+                    stockAlerts.push(`⚠️ AGOTADO: ${p.name} (${cartItem.color} T${cartItem.size})`);
                 }
             }
         }
     });
 
     if (db) {
-        // Actualizar en Firebase
-        products.forEach(p => setDoc(doc(db, 'products', String(p.id)), p));
+        // Actualizar en Firebase SOLO los productos modificados
+        productsToUpdate.forEach(p => setDoc(doc(db, 'products', String(p.id)), p));
     } else {
         localStorage.setItem('banttu_products', JSON.stringify(products));
     }
@@ -240,6 +258,21 @@ window.checkoutWhatsApp = function() {
     if(cart.length === 0) return;
     // ... lógica simplificada de WhatsApp ...
     window.openCheckout(); // Reutilizamos el modal para pedir datos primero
+}
+
+// --- HERRAMIENTA DE PRUEBA ---
+window.testCartSystem = function() {
+    console.group("🛒 Diagnóstico del Carrito");
+    console.log("Productos cargados:", window.products ? window.products.length : 0);
+    console.log("Items en carrito:", cart.length);
+    console.log("Elementos DOM:", {
+        sidebar: !!document.getElementById('cartSidebar'),
+        modal: !!document.getElementById('checkoutModal'),
+        itemsContainer: !!document.getElementById('cartItems')
+    });
+    console.log("Configuración:", CONFIG);
+    console.groupEnd();
+    return "Prueba finalizada. Revisa la consola.";
 }
 
 // Inicializar

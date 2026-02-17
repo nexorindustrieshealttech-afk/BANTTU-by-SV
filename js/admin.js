@@ -200,6 +200,7 @@ window.showAddForm = function() {
     document.getElementById('editId').value = '';
     document.getElementById('editName').value = '';
     document.getElementById('editPrice').value = '';
+    document.getElementById('editDescription').value = '';
     document.getElementById('editImages').value = '';
     document.getElementById('editImageFile').value = '';
     document.getElementById('editImageFile').value = null;
@@ -242,6 +243,7 @@ window.editProduct = function(id) {
     document.getElementById('editName').value = p.name;
     document.getElementById('editCategory').value = p.category || 'sandalias';
     document.getElementById('editPrice').value = p.price;
+    document.getElementById('editDescription').value = p.description || '';
     document.getElementById('editImages').value = '';
     document.getElementById('editImageFile').value = '';
     
@@ -277,6 +279,7 @@ window.saveProduct = async function() {
     const name = document.getElementById('editName').value;
     const category = document.getElementById('editCategory').value;
     const price = parseFloat(document.getElementById('editPrice').value);
+    const description = document.getElementById('editDescription').value;
     const imagesStr = document.getElementById('editImages').value;
     const imageFiles = document.getElementById('editImageFile').files;
     
@@ -338,7 +341,7 @@ window.saveProduct = async function() {
 
         // Preparar objeto producto
         const productData = {
-            name, category, price, 
+            name, category, price, description,
             images: finalImagesList, 
             stock: newStock,
             hidden: (price === 0)

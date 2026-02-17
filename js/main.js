@@ -3,12 +3,13 @@ import { renderAdminList } from './admin.js';
 
 // --- ESTADO GLOBAL ---
 window.products = [];
+window.cardImageIndices = {}; // Para rastrear la foto actual de cada tarjeta
 const STORAGE_PRODUCTS = 'banttu_products';
 
 const defaultProducts = [
-    { id: 1, name: 'Sandalia Terracota', category: 'sandalias', price: 89.00, images: ['https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a?q=80&w=800&auto=format&fit=crop'], stock: { 'Terracota': {'35':0, '36':5, '37':8, '38':2, '39':0, '40':0} } },
-    { id: 2, name: 'Stiletto Noir', category: 'stilettos', price: 120.00, images: ['https://images.unsplash.com/photo-1566150905458-1bf1fc113f0d?q=80&w=800&auto=format&fit=crop'], stock: { 'Negro': {'35':10, '36':10, '37':10, '38':10, '39':10, '40':10} } },
-    { id: 3, name: 'Tenis Chunky', category: 'tenis', price: 95.00, images: ['https://images.unsplash.com/photo-1551107696-a4b0c5a0d9a2?q=80&w=800&auto=format&fit=crop'], stock: { 'Blanco': {'35':2, '36':5, '37':4, '38':5, '39':3, '40':0}, 'Negro': {'35':1, '36':2, '37':0, '38':1, '39':0, '40':0} } }
+    { id: 1, name: 'Sandalia Terracota', category: 'sandalias', price: 89.00, description: 'Sandalia elegante color terracota, ideal para eventos casuales.', images: ['https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a?q=80&w=800&auto=format&fit=crop'], stock: { 'Terracota': {'35':0, '36':5, '37':8, '38':2, '39':0, '40':0} } },
+    { id: 2, name: 'Stiletto Noir', category: 'stilettos', price: 120.00, description: 'Stiletto clásico negro, imprescindible en tu armario.', images: ['https://images.unsplash.com/photo-1566150905458-1bf1fc113f0d?q=80&w=800&auto=format&fit=crop'], stock: { 'Negro': {'35':10, '36':10, '37':10, '38':10, '39':10, '40':10} } },
+    { id: 3, name: 'Tenis Chunky', category: 'tenis', price: 95.00, description: 'Tenis modernos y cómodos con suela alta.', images: ['https://images.unsplash.com/photo-1551107696-a4b0c5a0d9a2?q=80&w=800&auto=format&fit=crop'], stock: { 'Blanco': {'35':2, '36':5, '37':4, '38':5, '39':3, '40':0}, 'Negro': {'35':1, '36':2, '37':0, '38':1, '39':0, '40':0} } }
 ];
 
 // --- INICIALIZACIÓN ---
@@ -64,6 +65,15 @@ window.renderShop = function(filter = 'all') {
             totalStock += Object.values(p.stock[c]).reduce((a,b)=>a+b, 0);
         });
 
+        // Inicializar índice de imagen para este producto
+        window.cardImageIndices[p.id] = 0;
+
+        // Generar flechas solo si hay más de 1 imagen
+        const arrowsHtml = p.images.length > 1 ? `
+            <button class="card-arrow prev" onclick="slideCardImage(${p.id}, -1, event)">❮</button>
+            <button class="card-arrow next" onclick="slideCardImage(${p.id}, 1, event)">❯</button>
+        ` : '';
+
         const card = document.createElement('div');
         card.className = 'product-card reveal active';
         if (totalStock === 0) card.classList.add('out-of-stock');
@@ -82,6 +92,7 @@ window.renderShop = function(filter = 'all') {
         card.innerHTML = `
             <div class="product-image">
                 ${totalStock === 0 ? '<div class="sold-out-badge">Agotado</div>' : ''}
+                ${arrowsHtml}
                 <img src="${p.images[0]}" id="img-${p.id}" alt="${p.name}" onclick="openProductDetail(${p.id})">
             </div>
             <div class="product-info">
@@ -103,6 +114,27 @@ window.filterProducts = function(category) {
     document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
     event.target.classList.add('active');
     window.renderShop(category);
+}
+
+// Función para deslizar fotos en la tarjeta (Grid)
+window.slideCardImage = function(pid, dir, event) {
+    event.stopPropagation(); // Evita que se abra el modal al hacer clic en la flecha
+    
+    const product = window.products.find(p => p.id == pid);
+    if(!product) return;
+
+    let idx = window.cardImageIndices[pid] || 0;
+    idx += dir;
+
+    // Loop infinito (volver al inicio o ir al final)
+    if(idx < 0) idx = product.images.length - 1;
+    if(idx >= product.images.length) idx = 0;
+
+    window.cardImageIndices[pid] = idx;
+    
+    // Actualizar imagen
+    const imgEl = document.getElementById(`img-${pid}`);
+    if(imgEl) imgEl.src = product.images[idx];
 }
 
 window.updateSizes = function(pid, color) {
@@ -127,25 +159,115 @@ window.selectColor = function(pid, color, btn) {
 
 // --- DETALLE DE PRODUCTO ---
 
+// Variables de estado para el modal
+let currentDetailProductId = null;
+let currentDetailImageIndex = 0;
+let currentDetailColor = '';
+
 window.openProductDetail = function(pid) {
     const product = window.products.find(p => p.id == pid);
     if(!product) return;
     
-    // Lógica simplificada para el modal de detalle
+    currentDetailProductId = pid;
+    currentDetailImageIndex = 0;
+    
+    // 1. Información Básica
     document.getElementById('detailName').innerText = product.name;
-    // FIX: Formatear y mostrar el precio
+    document.getElementById('detailCategory').innerText = product.category || '';
     const formatCurrency = (amount) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
     document.getElementById('detailPrice').innerText = formatCurrency(product.price);
-    document.getElementById('detailMainImg').src = product.images[0];
+
+    // 2. Descripción
+    const descContainer = document.getElementById('detailDescription');
+    if (product.description) {
+        descContainer.innerHTML = `<p>${product.description.replace(/\n/g, '<br>')}</p>`;
+    } else {
+        descContainer.innerHTML = `<p>Diseño exclusivo BANTTÚ by SV. Elaborado con materiales de alta calidad que garantizan durabilidad y confort en cada paso.</p>`;
+    }
     
-    // Configurar botón añadir del modal
+    // 3. Imágenes (Galería)
+    window.renderDetailImages(product);
+
+    // 4. Colores y Tallas
+    const colors = Object.keys(product.stock);
+    const colorsContainer = document.getElementById('detailColors');
+    colorsContainer.innerHTML = '';
+    
+    if (colors.length > 0) {
+        currentDetailColor = colors[0]; // Primer color por defecto
+        colors.forEach(color => {
+            const span = document.createElement('span');
+            span.className = `color-option ${color === currentDetailColor ? 'selected' : ''}`;
+            span.innerText = color;
+            span.onclick = () => window.selectDetailColor(color);
+            colorsContainer.appendChild(span);
+        });
+        window.updateDetailSizes(currentDetailColor);
+    }
+
+    // 5. Configurar botón añadir del modal
     document.getElementById('detailAddBtn').onclick = () => {
-        // Reutilizar lógica de carrito simulando selección
-        window.showToast("Funcionalidad de detalle simplificada para este refactor.");
+        if(window.addToCart) {
+            // Pasamos el color explícitamente
+            window.addToCart(product.id, 'detailSize', currentDetailColor);
+            window.closeProductDetail();
+        }
     };
 
     document.getElementById('productDetailModal').classList.add('active');
     document.getElementById('overlay').classList.add('active');
+}
+
+window.renderDetailImages = function(product) {
+    const mainImg = document.getElementById('detailMainImg');
+    const thumbsContainer = document.getElementById('detailThumbnails');
+    
+    mainImg.src = product.images[currentDetailImageIndex];
+    
+    thumbsContainer.innerHTML = '';
+    product.images.forEach((img, idx) => {
+        const thumb = document.createElement('img');
+        thumb.src = img;
+        thumb.className = `thumb-img ${idx === currentDetailImageIndex ? 'active' : ''}`;
+        thumb.onclick = () => {
+            currentDetailImageIndex = idx;
+            window.renderDetailImages(product);
+        };
+        thumbsContainer.appendChild(thumb);
+    });
+}
+
+window.navDetailImage = function(direction) {
+    const product = window.products.find(p => p.id == currentDetailProductId);
+    if(!product) return;
+    
+    currentDetailImageIndex += direction;
+    if(currentDetailImageIndex < 0) currentDetailImageIndex = product.images.length - 1;
+    if(currentDetailImageIndex >= product.images.length) currentDetailImageIndex = 0;
+    
+    window.renderDetailImages(product);
+}
+
+window.selectDetailColor = function(color) {
+    currentDetailColor = color;
+    const container = document.getElementById('detailColors');
+    Array.from(container.children).forEach(child => {
+        child.classList.toggle('selected', child.innerText === color);
+    });
+    window.updateDetailSizes(color);
+}
+
+window.updateDetailSizes = function(color) {
+    const product = window.products.find(p => p.id == currentDetailProductId);
+    const select = document.getElementById('detailSize');
+    const stockData = product.stock[color];
+    
+    let html = '<option value="">Seleccionar Talla</option>';
+    for (const [size, qty] of Object.entries(stockData)) {
+        if (qty > 0) html += `<option value="${size}">${size}</option>`;
+        else html += `<option value="${size}" disabled>${size} (Agotado)</option>`;
+    }
+    select.innerHTML = html;
 }
 
 window.closeProductDetail = function() {
